@@ -59,7 +59,7 @@ export const SKILL_TOTAL = SKILLS.length;
 
 // Radius as a fraction of the stage; the stage size comes from the parent (real pixels, no CSS scaling = crisp)
 const RADIUS_RATIO = 0.385;
-const AUTO_SPEED = 0.32; // rad/s
+const AUTO_SPEED = 0.15; // rad/s (slow, calm drift)
 
 // On phones the full list feels crowded: show these core skills, or only the chosen category
 export const CORE_SKILLS = ['React', 'TypeScript', 'JavaScript', 'Next.js', 'Node.js', 'Java', 'Spring Boot', 'Python', 'PostgreSQL', 'MySQL', 'MongoDB', 'Docker', 'Git', 'Tailwind'];
@@ -85,20 +85,34 @@ function project(p: V3, rx: number, ry: number) {
   return { sx: x1, sy: y2, depth: z2 };
 }
 
-// Wireframe geometry (computed once)
-const SAMPLES = 48;
-const ring = (fn: (t: number) => V3) =>
-  Array.from({ length: SAMPLES + 1 }, (_, i) => fn((i / SAMPLES) * Math.PI * 2));
-const WIRE: V3[][] = [
-  ...[-0.66, -0.33, 0, 0.33, 0.66].map((y0) => {
-    const r = Math.sqrt(1 - y0 * y0);
-    return ring((t) => ({ x: Math.cos(t) * r, y: y0, z: Math.sin(t) * r }));
-  }),
-  ...[0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4].map((phi) =>
-    ring((t) => ({ x: Math.sin(t) * Math.cos(phi), y: Math.cos(t), z: Math.sin(t) * Math.sin(phi) })),
-  ),
-];
-const EQUATOR = 2;
+// Particle shell (computed once): an even cloud of dots that makes the planet's surface
+const SHELL: V3[] = (() => {
+  const n = 340;
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  return Array.from({ length: n }, (_, i) => {
+    const y = 1 - (i / (n - 1)) * 2;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    return { x: Math.cos(golden * i) * r, y, z: Math.sin(golden * i) * r };
+  });
+})();
+
+// Constellation: each skill linked to its nearest neighbours on the sphere (unique pairs)
+const linksFor = (pts: V3[], k = 3) => {
+  const seen = new Set<string>();
+  const out: [number, number][] = [];
+  pts.forEach((a, i) => {
+    pts
+      .map((b, j) => ({ j, d: (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 }))
+      .filter((o) => o.j !== i)
+      .sort((p, q) => p.d - q.d)
+      .slice(0, k)
+      .forEach(({ j }) => {
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (!seen.has(key)) { seen.add(key); out.push(i < j ? [i, j] : [j, i]); }
+      });
+  });
+  return out;
+};
 
 // ── Component ────────────────────────────────────────────────────
 
@@ -109,6 +123,9 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
   // on phones a lighter set — the core list, or only the selected category
   const visible = SKILLS;
   const positions = useMemo(() => fibonacci(visible.length), [visible]);
+  const links = useMemo(() => linksFor(positions), [positions]);
+  const linksRef = useRef(links);
+  linksRef.current = links;
   const compactRef = useRef(compact);
   compactRef.current = compact;
   const visibleRef = useRef({ list: visible, pos: positions });
@@ -116,7 +133,11 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
 
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const wireRefs = useRef<(SVGPolylineElement | null)[]>([]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [dpr] = useState(() => Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
+  const dprRef = useRef(dpr);
+  // Pointer parallax: the planet leans slightly toward the cursor (desktop)
+  const lean = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
 
   // Animation state lives in refs: the loop writes straight to the DOM, no React re-render per frame
   const rot = useRef({ x: 0.38, y: 0 });
@@ -139,8 +160,9 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
     let running = false;
     let prev = 0;
 
-    const render = () => {
-      const { x: rx, y: ry } = rot.current;
+    const render = (now = performance.now()) => {
+      const rx = rot.current.x + lean.current.y;
+      const ry = rot.current.y + lean.current.x;
       const R = sizeRef.current * RADIUS_RATIO;
       const C = sizeRef.current / 2;
       const cat = catRef.current;
@@ -161,21 +183,99 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
         node.style.opacity = opacity.toFixed(3);
         node.style.zIndex = String(isHov ? 200 : Math.round(t * 100));
       }
-      for (let w = 0; w < WIRE.length; w++) {
-        const line = wireRefs.current[w];
-        if (!line) continue;
-        let pts = '';
-        for (const p of WIRE[w]) {
+      drawCanvas(rx, ry, R, C, now, cat, hov, list, pos);
+    };
+
+    // Particle shell, scanner ring and constellation links, drawn on one canvas
+    const drawCanvas = (
+      rx: number, ry: number, R: number, C: number, now: number,
+      cat: SkillCategory | null, hov: string | null, list: Skill[], pos: V3[],
+    ) => {
+      const cv = canvasRef.current;
+      const ctx = cv?.getContext('2d');
+      if (!cv || !ctx) return;
+      const k = dprRef.current;
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.clearRect(0, 0, cv.width / k, cv.height / k);
+
+      // Scanner: a horizontal band that sweeps the planet top to bottom and back
+      const scan = reduced ? 2 : Math.sin(now / 1000 * 0.55) * 1.05;
+
+      // Back half first, then front, so nearer dots sit on top
+      for (let pass = 0; pass < 2; pass++) {
+        for (const p of SHELL) {
           const q = project(p, rx, ry);
-          pts += `${(C + q.sx * R).toFixed(1)},${(C + q.sy * R).toFixed(1)} `;
+          if ((q.depth >= 0) !== (pass === 1)) continue;
+          const t = (q.depth + 1) / 2;
+          const near = Math.exp(-((q.sy - scan) ** 2) / 0.0045);
+          const a = 0.08 + t * t * 0.6 + near * (0.25 + t * 0.6);
+          const r = 0.55 + t * 0.95 + near * 0.9;
+          ctx.fillStyle = near > 0.25
+            ? `rgba(251,146,60,${a.toFixed(3)})`
+            : `rgba(${Math.round(150 + t * 80)},${Math.round(150 + t * 70)},${Math.round(160 + t * 60)},${a.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(C + q.sx * R, C + q.sy * R, r, 0, Math.PI * 2);
+          ctx.fill();
         }
-        line.setAttribute('points', pts);
       }
+
+      // Scanner ring: the latitude circle at the scan height, drawn as a thin glowing ellipse
+      if (Math.abs(scan) < 1) {
+        const rr = Math.sqrt(1 - scan * scan) * R;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(249,115,22,0.35)';
+        ctx.lineWidth = 1;
+        ctx.shadowColor = 'rgba(249,115,22,0.8)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.ellipse(C, C + scan * R, rr, rr * 0.16, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Constellation links between skills
+      const lk = linksRef.current;
+      ctx.lineCap = 'round';
+      for (const [i, j] of lk) {
+        if (!pos[i] || !pos[j]) continue;
+        const a = project(pos[i], rx, ry);
+        const b = project(pos[j], rx, ry);
+        const t = ((a.depth + b.depth) / 2 + 1) / 2;
+        const si = list[i], sj = list[j];
+        const hit = hov !== null && (si.name === hov || sj.name === hov);
+        const inCat = cat !== null && si.cat === cat && sj.cat === cat;
+        const off = cat !== null && !inCat;
+        let alpha = off ? 0.03 : 0.05 + t * t * 0.3;
+        let color = '249,115,22';
+        if (inCat) alpha = 0.15 + t * 0.5;
+        if (hit) {
+          alpha = 0.85;
+          const hex = (si.name === hov ? si.color : sj.color).replace('#', '');
+          color = `${parseInt(hex.slice(0, 2), 16)},${parseInt(hex.slice(2, 4), 16)},${parseInt(hex.slice(4, 6), 16)}`;
+        }
+        ctx.strokeStyle = `rgba(${color},${alpha.toFixed(3)})`;
+        ctx.lineWidth = hit ? 1.4 : 0.6 + t * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(C + a.sx * R, C + a.sy * R);
+        ctx.lineTo(C + b.sx * R, C + b.sy * R);
+        ctx.stroke();
+      }
+
+      // Faint limb so the planet reads as a solid body
+      ctx.strokeStyle = 'rgba(249,115,22,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(C, C, R, 0, Math.PI * 2);
+      ctx.stroke();
     };
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
+      // Ease the pointer lean
+      const L = lean.current;
+      L.x += (L.tx - L.x) * Math.min(1, dt * 3);
+      L.y += (L.ty - L.y) * Math.min(1, dt * 3);
       if (!drag.current) {
         // Auto-rotation eases down while hovering a tag, back up afterwards
         const target = reduced ? 0 : hoveredRef.current ? 0.04 : AUTO_SPEED;
@@ -189,7 +289,7 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
         // Gently return the tilt toward the resting angle
         rot.current.x += (0.38 - rot.current.x) * Math.min(1, dt * 0.8);
       }
-      render();
+      render(now);
       raf = requestAnimationFrame(frame);
     };
 
@@ -227,6 +327,11 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
       el.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && !drag.current) {
+        const r = el.getBoundingClientRect();
+        lean.current.tx = ((e.clientX - r.left) / r.width - 0.5) * 0.35;
+        lean.current.ty = -((e.clientY - r.top) / r.height - 0.5) * 0.3;
+      }
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
       const now = performance.now();
@@ -251,6 +356,8 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
     el.addEventListener('lostpointercapture', onUp);
+    const onLeave = () => { lean.current.tx = 0; lean.current.ty = 0; };
+    el.addEventListener('pointerleave', onLeave);
 
     return () => {
       stop();
@@ -263,6 +370,7 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
       el.removeEventListener('lostpointercapture', onUp);
+      el.removeEventListener('pointerleave', onLeave);
     };
   }, []);
 
@@ -283,19 +391,21 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
         style={{ background: 'radial-gradient(circle at 50% 50%, rgba(249,115,22,0.08) 0%, rgba(6,182,212,0.035) 38%, transparent 66%)' }}
       />
 
-      {/* Wireframe */}
-      <svg className="absolute inset-0 pointer-events-none" width={size} height={size} aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={R} fill="none" stroke="rgba(249,115,22,0.22)" strokeWidth="1" />
-        {WIRE.map((_, i) => (
-          <polyline
-            key={i}
-            ref={(n) => { wireRefs.current[i] = n; }}
-            fill="none"
-            stroke={i === EQUATOR ? 'rgba(249,115,22,0.32)' : 'rgba(249,115,22,0.14)'}
-            strokeWidth={i === EQUATOR ? 1 : 0.7}
-          />
-        ))}
-      </svg>
+      {/* Core glow, breathing slowly */}
+      <div
+        className="absolute pointer-events-none rounded-full sphere-core"
+        style={{ left: '50%', top: '50%', width: R * 1.1, height: R * 1.1, marginLeft: -R * 0.55, marginTop: -R * 0.55, background: 'radial-gradient(circle, rgba(249,115,22,0.16) 0%, rgba(249,115,22,0.05) 45%, transparent 70%)' }}
+      />
+
+      {/* Particle planet + constellation (canvas, drawn by the loop) */}
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 pointer-events-none"
+        width={Math.round(size * dpr)}
+        height={Math.round(size * dpr)}
+        style={{ width: size, height: size }}
+        aria-hidden
+      />
 
       {/* Tags — position/scale/opacity are written by the animation loop */}
       <ul className="absolute inset-0" aria-label="Skills">

@@ -135,7 +135,8 @@ export const Contact = ({ t }: { t: any }) => {
 
                 {/* Línea 12: Comentario */}
                 <div className="text-gray-500 italic h-[20px] sm:h-[24px] leading-[20px] sm:leading-[24px]">
-                  {t.contact_json_wait}
+                  {String(t.contact_json_wait).replace(/\.+$/, '')}
+                  <span className="wait-dots" aria-hidden><span>.</span><span>.</span><span>.</span></span>
                 </div>
 
                 {/* Línea 13: Cursor */}

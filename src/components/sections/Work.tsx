@@ -50,7 +50,16 @@ const TECH_ICONS: Record<string, string> = {
 
 // Studio-style laptop mockup when the project has one, otherwise its original image
 const ProjectVisual = ({ project, className = '' }: { project: Project; className?: string }) =>
-  project.mockup ? (
+  project.photo ? (
+    <img
+      src={project.photo.src}
+      alt={project.name}
+      decoding="async"
+      draggable={false}
+      className={`w-full h-full object-cover pointer-events-none select-none ${className}`}
+      style={{ objectPosition: project.photo.focus }}
+    />
+  ) : project.mockup ? (
     <LaptopMockup
       screen={project.mockup.screen}
       phoneScreen={project.mockup.phoneScreen}
@@ -86,9 +95,21 @@ const MobileCarousel = ({
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
+  // Remounts when a project is closed: start centered on the card that was selected (not on the first one),
+  // before the observer runs, so it doesn't report card 0 and reset the selection.
+  const initialSel = useRef(selected);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
+    const card = root.querySelector<HTMLElement>(`[data-idx="${initialSel.current}"]`);
+    if (card && initialSel.current > 0) {
+      const prevSnap = root.style.scrollSnapType;
+      root.style.scrollSnapType = 'none';
+      const c = card.getBoundingClientRect();
+      const r = root.getBoundingClientRect();
+      root.scrollLeft += c.left + c.width / 2 - (r.left + r.width / 2);
+      root.style.scrollSnapType = prevSnap;
+    }
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
@@ -248,7 +269,7 @@ export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: any, setIsProj
           <motion.h2 data-scroll-anchor variants={itemVariants} className={`text-3xl sm:text-4xl lg:text-5xl font-mono text-gray-200 font-bold items-center gap-3 sm:gap-4 ${selectedProject ? 'hidden' : 'flex'}`}>
             <Folder size={36} className="text-orange-500 drop-shadow-[0_0_15px_rgba(249,115,22,0.3)]" />
             <span className="text-orange-500 font-bold">$</span>
-            <StableText k="work_title" />
+            <StableText k="work_title" center />
           </motion.h2>
 
           <AnimatePresence mode="wait">

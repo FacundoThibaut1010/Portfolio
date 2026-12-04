@@ -28,6 +28,8 @@ export type Project = {
   image: string;
   tech: string[];
   mockup?: { screen?: string; phoneScreen?: string; scene: MockupScene; layout: MockupLayout; angle: number; glow: string };
+  /** Photographic mockup (project screen already composited in). Wins over `mockup`. */
+  photo?: { src: string; focus: string };
   preview?: string;
   /** Deployed site that can be embedded and used for real */
   live?: string;
@@ -42,7 +44,7 @@ export const getProjects = (t: any): Project[] => [
     longDesc: t.roda_long_desc,
     image: '/projets/previews/roda-screen.webp',
     tech: ['Astro', 'TypeScript', 'Tailwind CSS', 'GSAP', 'Lenis', 'Vitest', 'Playwright', 'Cloudflare'],
-    mockup: { screen: '/projets/previews/roda-screen.webp', scene: 'paper', layout: 'laptop', angle: 18, glow: '#ffffff' },
+    photo: { src: '/projets/previews/roda-mockup.webp', focus: '50% 46%' },
     // rodadevelop.com doesn't allow being embedded (frame-ancestors 'none'), so: tour only
     preview: '/projets/previews/roda-full.webp',
   },
@@ -54,7 +56,7 @@ export const getProjects = (t: any): Project[] => [
     longDesc: t.havanna_long_desc,
     image: '/projets/previews/havanna-screen.webp',
     tech: ['HTML', 'CSS', 'JavaScript', 'GSAP', 'Lenis'],
-    mockup: { screen: '/projets/previews/havanna-screen.webp', scene: 'sunny', layout: 'float', angle: -20, glow: '#fff3b0' },
+    photo: { src: '/projets/previews/havanna-mockup.webp', focus: '50% 45%' },
     preview: '/projets/previews/havanna-full.webp',
     live: 'https://havanna-rediseno.vercel.app/',
   },
@@ -65,7 +67,7 @@ export const getProjects = (t: any): Project[] => [
     desc: t.ai_code_reviewer_desc,
     longDesc: t.ai_code_reviewer_long_desc,
     image: '/projets/aiCodeReviewer.png',
-    mockup: { screen: '/projets/previews/ai-code-reviewer-screen.webp', scene: 'midnight', layout: 'laptop', angle: -16, glow: '#6d5dfc' },
+    photo: { src: '/projets/previews/ai-code-reviewer-mockup.webp', focus: '48% 52%' },
     live: 'https://ai-code-reviewer-ten-mu.vercel.app/',
     tech: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Supabase', 'Gemini API']
   },

@@ -12,7 +12,7 @@ export const useLang = () => useContext(LangContext);
  * The box always takes the size of the longest translation, so switching language
  * never makes the page grow or shrink.
  */
-export function StableText({ k, values }: { k?: string; values?: Record<Lang, string> }) {
+export function StableText({ k, values, center = false }: { k?: string; values?: Record<Lang, string>; /** center the shorter translation vertically in the reserved box */ center?: boolean }) {
   const lang = useLang();
   const text = (l: Lang) => (values ? values[l] : (translations[l] as Record<string, string>)[k as string]);
   return (
@@ -20,7 +20,7 @@ export function StableText({ k, values }: { k?: string; values?: Record<Lang, st
       {LANGS.map((l) => (
         <span
           key={l}
-          className={l === lang ? '' : 'invisible select-none'}
+          className={`${center ? 'self-center ' : ''}${l === lang ? '' : 'invisible select-none'}`}
           style={{ gridArea: '1 / 1' }}
           aria-hidden={l !== lang}
         >

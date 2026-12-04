@@ -16,15 +16,12 @@ type Props = {
 const SPEED = 70;          // px/s while the tour scrolls down
 const PAUSE_END = 1600;
 const PAUSE_TOP = 1400;
-const RESUME_AFTER = 3500; // ms without interaction before the tour resumes
 const DESKTOP_W = 1280;    // width the real site is rendered at (then scaled to fit)
 
-/** Self-scrolling capture: moves on its own, hover pauses, wheel/touch scroll it manually. */
+/** Self-scrolling capture: it only moves on its own (not scrollable by hand; the real site is the "live" mode). */
 const Tour = ({ src, alt, tall }: { src: string; alt: string; tall: boolean }) => {
   const viewRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const hovering = useRef(false);
-  const lastInteraction = useRef(0);
   const [inView, setInView] = useState(false);
 
   useEffect(() => {
@@ -50,8 +47,7 @@ const Tour = ({ src, alt, tall }: { src: string; alt: string; tall: boolean }) =
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       const max = el.scrollHeight - el.clientHeight;
-      const userActive = hovering.current || now - lastInteraction.current < RESUME_AFTER;
-      if (userActive || reduced || max <= 0) {
+      if (reduced || max <= 0) {
         pos = el.scrollTop;
         phase = 'restTop';
         phaseStart = now;
@@ -73,27 +69,15 @@ const Tour = ({ src, alt, tall }: { src: string; alt: string; tall: boolean }) =
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-
-    const touch = () => { lastInteraction.current = performance.now(); };
-    el.addEventListener('wheel', touch, { passive: true });
-    el.addEventListener('touchstart', touch, { passive: true });
-    el.addEventListener('pointerdown', touch);
-    return () => {
-      cancelAnimationFrame(raf);
-      el.removeEventListener('wheel', touch);
-      el.removeEventListener('touchstart', touch);
-      el.removeEventListener('pointerdown', touch);
-    };
+    return () => cancelAnimationFrame(raf);
   }, [inView]);
 
   return (
     <div className={`relative ${tall ? 'flex-1 min-h-0' : ''}`}>
+      {/* overflow hidden + no pointer events: wheel/touch go to the page, only the loop moves it */}
       <div
         ref={viewRef}
-        data-lenis-prevent
-        onPointerEnter={(e) => { if (e.pointerType === 'mouse') hovering.current = true; }}
-        onPointerLeave={() => { hovering.current = false; }}
-        className={`${tall ? 'h-full' : 'h-[min(48svh,420px)] sm:h-[min(62vh,560px)]'} overflow-y-auto sm:overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+        className={`${tall ? 'h-full' : 'h-[min(48svh,420px)] sm:h-[min(62vh,560px)]'} overflow-hidden pointer-events-none select-none`}
       >
         <img src={src} alt={alt} loading="lazy" draggable={false} className="w-full h-auto block" />
       </div>

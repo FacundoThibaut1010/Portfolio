@@ -71,7 +71,14 @@ export const About = ({ t }: { t: any; scrollTo?: (id: string) => void }) => {
       });
 
       // Horizontal scroll: pin the stage, move the track sideways as you scroll down
-      const distance = () => Math.max(0, track.scrollWidth - pin.clientWidth);
+      // Measured from the last panel's layout box, not scrollWidth: scrollWidth also counts the panels'
+      // entrance offset (x: 80), which made the track overshoot and cut the "4+" on the left at the end.
+      const distance = () => {
+        const last = track.lastElementChild as HTMLElement | null;
+        if (!last) return 0;
+        const padR = parseFloat(getComputedStyle(track).paddingRight) || 0;
+        return Math.max(0, last.offsetLeft + last.offsetWidth + padR - pin.clientWidth);
+      };
       const move = gsap.to(track, {
         x: () => -distance(),
         ease: 'none',
