@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, memo } from 'react';
 
 import { translations } from './data/translations';
 
@@ -7,6 +7,8 @@ import { initSmoothScroll, scrollToId } from './utils/smoothScroll';
 import { LangContext } from './data/lang';
 
 import { LiveGrid } from './components/ui/LiveGrid';
+
+import { AskFacu } from './components/ui/AskFacu';
 
 import { useEffects } from './data/effects';
 
@@ -18,19 +20,28 @@ import { LanguageSelector } from './components/layout/LanguageSelector';
 
 import { Footer } from './components/layout/Footer';
 
-import { Hero } from './components/sections/Hero';
+import { Hero as HeroSection } from './components/sections/Hero';
 
-import { About } from './components/sections/About';
+import { About as AboutSection } from './components/sections/About';
 
-import { Skills } from './components/sections/Skills';
+import { Skills as SkillsSection } from './components/sections/Skills';
 
-import { Work } from './components/sections/Work';
+import { Work as WorkSection } from './components/sections/Work';
 
-import { Contact } from './components/sections/Contact';
+import { Contact as ContactSection } from './components/sections/Contact';
 
 
 
 const sections = ['hero', 'about', 'skills', 'work', 'contact'];
+
+// Sections only depend on the language: memoized so the scroll-spy (which changes the active section
+// while you scroll) re-renders just the navigation, not the whole page.
+const Hero = memo(HeroSection);
+const About = memo(AboutSection);
+const Skills = memo(SkillsSection);
+const Work = memo(WorkSection);
+const Contact = memo(ContactSection);
+const MemoFooter = memo(Footer);
 
 
 
@@ -95,7 +106,7 @@ const PortfolioUI = () => {
 
 
 
-  const scrollTo = (id: string) => scrollToId(id);
+  const scrollTo = useCallback((id: string) => scrollToId(id), []);
 
 
 
@@ -121,6 +132,9 @@ const PortfolioUI = () => {
         </div>
       )}
 
+      {/* "Facu IA" chat, under the side navigation (desktop) */}
+      {!isProjectOpen && !isLoading && <AskFacu t={t} lang={lang} />}
+
       <div className="relative z-10 w-full flex flex-col lg:pr-[4.5rem]">
         {!isProjectOpen && <Hero t={t} lang={lang} scrollTo={scrollTo} />}
         {!isProjectOpen && <About t={t} scrollTo={scrollTo} />}
@@ -132,7 +146,7 @@ const PortfolioUI = () => {
         {!isProjectOpen && <Contact t={t} />}
       </div>
 
-      {!isProjectOpen && <div className="lg:pr-[4.5rem]"><Footer t={t} /></div>}
+      {!isProjectOpen && <div className="lg:pr-[4.5rem]"><MemoFooter t={t} /></div>}
     </div>
     </LangContext.Provider>
   );

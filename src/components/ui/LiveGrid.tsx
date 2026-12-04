@@ -40,7 +40,7 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
 
     let w = 0, h = 0, dpr = 1;
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = 1; // soft glow: 1x is visually identical and far cheaper to fill/composite every frame
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = Math.round(w * dpr);
@@ -94,7 +94,9 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
     const idle = (fn: () => void) =>
       ('requestIdleCallback' in window ? (window as any).requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 0));
     collect();
-    const collector = window.setInterval(() => idle(collect), 1500);
+    // Re-scan only when the layout actually changes (below) or the language/section content swaps,
+    // not on a timer: the scan reads computed styles of many elements and used to cause hitches.
+    const collector = window.setInterval(() => idle(collect), 8000);
     // Re-measure soon after the page layout changes (sections mounting, a project opening…)
     let pending = 0;
     const ro = new ResizeObserver(() => { window.clearTimeout(pending); pending = window.setTimeout(() => idle(collect), 120); });
@@ -114,7 +116,7 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
     };
 
     const comets: Comet[] = [];
-    const maxComets = () => (w < 768 ? 5 : 11);
+    const maxComets = () => (w < 768 ? 5 : 8);
 
     const spawn = (x?: number, y?: number, dir?: Pt) => {
       const cols = Math.floor(w / CELL), rows = Math.floor(h / CELL);
@@ -163,6 +165,9 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
     window.addEventListener('pointerdown', onDown, { passive: true });
 
     let raf = 0;
+    let idleTimer = 0;
+    let modalOpen = false;
+    const modalCheck = window.setInterval(() => { modalOpen = !!document.querySelector('[role="dialog"][aria-modal]'); }, 300);
     let prev = performance.now();
     let spawnTimer = 0;
 
@@ -268,9 +273,11 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       ctx.clearRect(0, 0, w, h);
-      if (!enabledRef.current || document.querySelector('[role="dialog"][aria-modal]')) {
+      if (!enabledRef.current || modalOpen) {
         comets.length = 0; ripples.length = 0; // start fresh when turned back on
-        raf = requestAnimationFrame(frame);
+        // Nothing to draw: sleep instead of clearing an empty canvas 60 times a second
+        raf = 0;
+        idleTimer = window.setTimeout(start, 400);
         return;
       }
       measure();
@@ -310,13 +317,15 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
       raf = requestAnimationFrame(frame);
     };
 
-    const start = () => { cancelAnimationFrame(raf); prev = performance.now(); raf = requestAnimationFrame(frame); };
-    const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : start());
+    const start = () => { window.clearTimeout(idleTimer); cancelAnimationFrame(raf); prev = performance.now(); raf = requestAnimationFrame(frame); };
+    const onVis = () => { if (document.hidden) { cancelAnimationFrame(raf); window.clearTimeout(idleTimer); } else start(); };
     document.addEventListener('visibilitychange', onVis);
     start();
 
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(idleTimer);
+      window.clearInterval(modalCheck);
       window.clearInterval(collector);
       window.clearTimeout(pending);
       ro.disconnect();

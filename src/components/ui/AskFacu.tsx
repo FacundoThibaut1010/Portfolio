@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowUp, Sparkles, X } from 'lucide-react';
+
+type Msg = { role: 'user' | 'assistant'; content: string };
+
+const PHOTO = '/projets/fotoFacu.jpeg';
+
+/**
+ * "Facu IA": desktop chat under the side navigation. Facundo's photo opens a small panel where
+ * visitors talk to an AI that knows his profile and projects (POST /api/chat, streamed text).
+ */
+export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const suggestions: string[] = [t.chat_q1, t.chat_q2, t.chat_q3, t.chat_q4];
+
+  // Keep the latest message in view while the reply streams in
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => inputRef.current?.focus(), 180);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => { window.clearTimeout(id); window.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const send = async (raw: string) => {
+    const question = raw.trim().slice(0, 800);
+    if (!question || busy) return;
+    const history: Msg[] = [...messages, { role: 'user', content: question }];
+    setMessages([...history, { role: 'assistant', content: '' }]);
+    setInput('');
+    setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const write = (fn: (prev: string) => string) =>
+      setMessages((m) => {
+        const copy = m.slice();
+        const last = copy[copy.length - 1];
+        copy[copy.length - 1] = { ...last, content: fn(last.content) };
+        return copy;
+      });
+    try {
+      const res = await fetch(`/api/chat?lang=${lang}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: history }),
+        signal: ctrl.signal,
+      });
+      // 404 (no /api in this environment) or any failure without a readable message
+      if (!res.body || res.status === 404 || res.status >= 500 && res.status !== 503) throw new Error(`status ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        write((prev) => prev + chunk);
+      }
+      write((prev) => prev || t.chat_error); // stream ended without any text
+    } catch {
+      if (!ctrl.signal.aborted) write((prev) => prev || t.chat_error);
+    } finally {
+      setBusy(false);
+      abortRef.current = null;
+    }
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    send(input);
+  };
+
+  return (
+    <div className="hidden lg:block" data-grid-shield>
+      {/* Launcher: the photo, in the column of the side navigation */}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={t.chat_open}
+        className="group fixed right-2 bottom-6 z-[60] w-16 h-16 flex items-center justify-center"
+      >
+        <span className="absolute right-16 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[#1e1e24] border border-gray-700/50 rounded-md px-3 py-1.5 whitespace-nowrap font-mono text-[11px] text-gray-200">
+          {open ? t.chat_close : t.chat_open}
+        </span>
+        <span className="relative w-12 h-12 rounded-full p-[2px] bg-gradient-to-br from-orange-500 via-orange-500/40 to-blue-500/60 transition-transform duration-200 group-hover:scale-105 group-active:scale-95">
+          {open ? (
+            <span className="w-full h-full rounded-full bg-[#16161a] flex items-center justify-center text-gray-300">
+              <X size={18} />
+            </span>
+          ) : (
+            <img src={PHOTO} alt="" className="w-full h-full rounded-full object-cover object-top border-2 border-[#111115]" draggable={false} />
+          )}
+          {!open && (
+            <span className="absolute -top-1 -right-1 flex items-center justify-center w-5 h-5 rounded-full bg-orange-500 text-black shadow-[0_0_10px_rgba(249,115,22,0.6)]">
+              <Sparkles size={11} strokeWidth={2.5} />
+            </span>
+          )}
+        </span>
+      </button>
+
+      {/* Panel */}
+      <div
+        role="dialog"
+        aria-label={t.chat_title}
+        className={`fixed right-[5.25rem] bottom-6 z-[60] w-[380px] h-[min(560px,calc(100svh-6.5rem))] flex flex-col rounded-2xl border border-gray-800 bg-[#141418] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.85)] overflow-hidden origin-bottom-right transition-[opacity,transform] duration-200 ease-out ${
+          open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+        }`}
+        aria-hidden={!open}
+      >
+        {/* Header */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 bg-[#1a1a20]">
+          <span className="relative shrink-0">
+            <img src={PHOTO} alt="" className="w-9 h-9 rounded-full object-cover object-top" draggable={false} />
+            <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#1a1a20]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-white leading-tight">
+              {t.chat_title} <span className="ml-1 align-middle font-mono text-[9px] tracking-widest text-orange-400 border border-orange-500/40 rounded px-1 py-px">IA</span>
+            </p>
+            <p className="font-mono text-[10px] text-gray-500 truncate">{t.chat_subtitle}</p>
+          </div>
+          <button type="button" onClick={() => setOpen(false)} aria-label={t.chat_close} className="text-gray-500 hover:text-gray-200 transition-colors p-1">
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Messages */}
+        <div ref={listRef} data-lenis-prevent className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-3 [scrollbar-width:thin]">
+          {messages.length === 0 ? (
+            <div className="space-y-4">
+              <div className="flex gap-2.5">
+                <img src={PHOTO} alt="" className="w-7 h-7 rounded-full object-cover object-top shrink-0 mt-0.5" draggable={false} />
+                <p className="text-[13px] leading-relaxed text-gray-200 bg-[#1e1e25] border border-gray-800 rounded-2xl rounded-tl-sm px-3.5 py-2.5">
+                  {t.chat_hello}
+                </p>
+              </div>
+              <div className="pl-9 flex flex-col items-start gap-2">
+                {suggestions.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => send(q)}
+                    className="text-left text-[12px] text-orange-300 border border-orange-500/30 bg-orange-500/5 hover:bg-orange-500/15 hover:border-orange-500/60 rounded-full px-3 py-1.5 transition-colors"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            messages.map((m, i) =>
+              m.role === 'user' ? (
+                <div key={i} className="flex justify-end">
+                  <p className="max-w-[85%] text-[13px] leading-relaxed text-black bg-orange-500 rounded-2xl rounded-tr-sm px-3.5 py-2 whitespace-pre-wrap break-words">
+                    {m.content}
+                  </p>
+                </div>
+              ) : (
+                <div key={i} className="flex gap-2.5">
+                  <img src={PHOTO} alt="" className="w-7 h-7 rounded-full object-cover object-top shrink-0 mt-0.5" draggable={false} />
+                  <p className="max-w-[85%] text-[13px] leading-relaxed text-gray-200 bg-[#1e1e25] border border-gray-800 rounded-2xl rounded-tl-sm px-3.5 py-2.5 whitespace-pre-wrap break-words">
+                    {m.content || (
+                      <span className="wait-dots text-gray-400 text-base leading-none" aria-label={t.chat_typing}>
+                        <span>.</span><span>.</span><span>.</span>
+                      </span>
+                    )}
+                  </p>
+                </div>
+              ),
+            )
+          )}
+        </div>
+
+        {/* Input */}
+        <form onSubmit={onSubmit} className="border-t border-gray-800 p-3 bg-[#16161b]">
+          <div className="flex items-end gap-2 rounded-xl border border-gray-800 bg-black/30 focus-within:border-orange-500/50 transition-colors px-3 py-2">
+            <textarea
+              ref={inputRef}
+              rows={1}
+              value={input}
+              maxLength={800}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); }
+              }}
+              placeholder={t.chat_placeholder}
+              className="flex-1 resize-none bg-transparent text-[13px] text-gray-100 placeholder:text-gray-600 outline-none max-h-24 py-1"
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+              aria-label={t.chat_send}
+              className="shrink-0 w-8 h-8 rounded-lg bg-orange-500 text-black flex items-center justify-center transition-[opacity,transform] disabled:opacity-30 active:scale-95"
+            >
+              <ArrowUp size={16} strokeWidth={2.5} />
+            </button>
+          </div>
+          <p className="mt-2 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-gray-600">{t.chat_disclaimer}</p>
+        </form>
+      </div>
+    </div>
+  );
+};

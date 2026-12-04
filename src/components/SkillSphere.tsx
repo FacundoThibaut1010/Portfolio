@@ -134,7 +134,8 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [dpr] = useState(() => Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
+  // 1x: dots and thin lines look the same, and filling a 1.5x canvas every frame halved the frame rate on mid-range laptops
+  const [dpr] = useState(1);
   const dprRef = useRef(dpr);
   // Pointer parallax: the planet leans slightly toward the cursor (desktop)
   const lean = useRef({ x: 0, y: 0, tx: 0, ty: 0 });
@@ -181,7 +182,8 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
         const opacity = isHov ? 1 : dimmed ? 0.07 + t * 0.12 : compactRef.current ? 0.08 + t * t * 0.92 : 0.22 + t * 0.78;
         node.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
         node.style.opacity = opacity.toFixed(3);
-        node.style.zIndex = String(isHov ? 200 : Math.round(t * 100));
+        const z = String(isHov ? 200 : Math.round(t * 20));
+        if (node.style.zIndex !== z) node.style.zIndex = z;
       }
       drawCanvas(rx, ry, R, C, now, cat, hov, list, pos);
     };
@@ -201,36 +203,43 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
       // Scanner: a horizontal band that sweeps the planet top to bottom and back
       const scan = reduced ? 2 : Math.sin(now / 1000 * 0.55) * 1.05;
 
-      // Back half first, then front, so nearer dots sit on top
-      for (let pass = 0; pass < 2; pass++) {
-        for (const p of SHELL) {
-          const q = project(p, rx, ry);
-          if ((q.depth >= 0) !== (pass === 1)) continue;
-          const t = (q.depth + 1) / 2;
-          const near = Math.exp(-((q.sy - scan) ** 2) / 0.0045);
-          const a = 0.08 + t * t * 0.6 + near * (0.25 + t * 0.6);
-          const r = 0.55 + t * 0.95 + near * 0.9;
-          ctx.fillStyle = near > 0.25
-            ? `rgba(251,146,60,${a.toFixed(3)})`
-            : `rgba(${Math.round(150 + t * 80)},${Math.round(150 + t * 70)},${Math.round(160 + t * 60)},${a.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(C + q.sx * R, C + q.sy * R, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
+      // Dots are batched into a few alpha buckets (one path + one fill per bucket instead of 340 fills).
+      // Back buckets are filled before front ones, so nearer dots still sit on top.
+      const BUCKETS = 8;
+      const greyPaths: Path2D[] = Array.from({ length: BUCKETS }, () => new Path2D());
+      const hotPaths: Path2D[] = Array.from({ length: BUCKETS }, () => new Path2D());
+      for (const p of SHELL) {
+        const q = project(p, rx, ry);
+        const t = (q.depth + 1) / 2;
+        const near = Math.exp(-((q.sy - scan) ** 2) / 0.0045);
+        const a = Math.min(1, 0.08 + t * t * 0.6 + near * (0.25 + t * 0.6));
+        const r = 0.55 + t * 0.95 + near * 0.9;
+        const b = Math.min(BUCKETS - 1, Math.floor(a * BUCKETS));
+        const path = near > 0.25 ? hotPaths[b] : greyPaths[b];
+        const x = C + q.sx * R, y = C + q.sy * R;
+        path.moveTo(x + r, y);
+        path.arc(x, y, r, 0, Math.PI * 2);
+      }
+      for (let b = 0; b < BUCKETS; b++) {
+        const a = ((b + 0.5) / BUCKETS).toFixed(3);
+        const lum = Math.round(160 + (b / BUCKETS) * 75);
+        ctx.fillStyle = `rgba(${lum},${lum - 4},${lum + 6},${a})`;
+        ctx.fill(greyPaths[b]);
+        ctx.fillStyle = `rgba(251,146,60,${a})`;
+        ctx.fill(hotPaths[b]);
       }
 
       // Scanner ring: the latitude circle at the scan height, drawn as a thin glowing ellipse
       if (Math.abs(scan) < 1) {
         const rr = Math.sqrt(1 - scan * scan) * R;
-        ctx.save();
-        ctx.strokeStyle = 'rgba(249,115,22,0.35)';
-        ctx.lineWidth = 1;
-        ctx.shadowColor = 'rgba(249,115,22,0.8)';
-        ctx.shadowBlur = 8;
         ctx.beginPath();
         ctx.ellipse(C, C + scan * R, rr, rr * 0.16, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(249,115,22,0.12)';
+        ctx.lineWidth = 4;
         ctx.stroke();
-        ctx.restore();
+        ctx.strokeStyle = 'rgba(251,146,60,0.42)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
 
       // Constellation links between skills
@@ -307,16 +316,18 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
     // Only animate while on screen and the tab is visible
     let inView = false;
     const sync = () => (inView && !document.hidden ? start() : stop());
-    const io = new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: '100px' });
+    const io = new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { rootMargin: '0px' });
     io.observe(el);
     document.addEventListener('visibilitychange', sync);
     const checkOnScreen = () => {
       const r = el.getBoundingClientRect();
-      inView = r.bottom > -100 && r.top < window.innerHeight + 100 && r.width > 0;
+      inView = r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
       sync();
     };
-    const watchdog = window.setInterval(checkOnScreen, 400);
-    window.addEventListener('scroll', checkOnScreen, { passive: true });
+    const watchdog = window.setInterval(checkOnScreen, 1500);
+    let scrollQueued = 0;
+    const onScroll = () => { if (!scrollQueued) scrollQueued = requestAnimationFrame(() => { scrollQueued = 0; checkOnScreen(); }); };
+    window.addEventListener('scroll', onScroll, { passive: true });
     requestAnimationFrame(checkOnScreen);
     render();
 
@@ -363,7 +374,8 @@ export function SkillSphere({ activeCat = null, size, compact = false }: { activ
       stop();
       io.disconnect();
       window.clearInterval(watchdog);
-      window.removeEventListener('scroll', checkOnScreen);
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(scrollQueued);
       document.removeEventListener('visibilitychange', sync);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
