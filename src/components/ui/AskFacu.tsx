@@ -20,6 +20,7 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
   const [busy, setBusy] = useState(false);
   const [showIdeas, setShowIdeas] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -35,7 +36,8 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
 
   useEffect(() => {
     if (!open) return;
-    const id = window.setTimeout(() => inputRef.current?.focus(), 180);
+    // Phones: don't pop the keyboard on open (it covered the chat); it appears when the input is tapped
+    const id = window.setTimeout(() => { if (window.innerWidth >= 1024) inputRef.current?.focus(); }, 180);
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       setShowIdeas((s) => { if (!s) setOpen(false); return false; });
@@ -52,6 +54,30 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
     window.addEventListener(OPEN_EVENT, openChat);
     return () => window.removeEventListener(OPEN_EVENT, openChat);
   }, []);
+
+  // Phones: fit the chat to the part of the screen the keyboard leaves visible. Mobile browsers keep
+  // 100vh/100dvh as the full screen when the keyboard opens, which hid the header and the input.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = panelRef.current;
+    if (!open || !vv || !el) return;
+    const fit = () => {
+      if (window.innerWidth >= 1024) { el.style.height = ''; el.style.top = ''; return; }
+      el.style.height = `${Math.round(vv.height)}px`;
+      el.style.top = `${Math.round(vv.offsetTop)}px`;
+      const list = listRef.current;
+      if (list) list.scrollTop = list.scrollHeight;
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+      el.style.height = '';
+      el.style.top = '';
+    };
+  }, [open]);
 
   // Phones: the chat is full screen, so the page behind must not scroll
   useEffect(() => {
@@ -140,9 +166,10 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
 
       {/* Panel */}
       <div
+        ref={panelRef}
         role="dialog"
         aria-label={t.chat_title}
-        className={`fixed inset-0 z-[200] h-[100dvh] w-full lg:inset-auto lg:right-[5.25rem] lg:bottom-6 lg:z-[60] lg:w-[380px] lg:h-[min(560px,calc(100svh-6.5rem))] flex flex-col lg:rounded-2xl lg:border border-gray-800 bg-[#141418] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.85)] overflow-hidden origin-bottom lg:origin-bottom-right transition-[opacity,transform] duration-200 ease-out ${
+        className={`fixed inset-x-0 top-0 z-[200] h-[100dvh] w-full lg:inset-auto lg:right-[5.25rem] lg:bottom-6 lg:z-[60] lg:w-[380px] lg:h-[min(560px,calc(100svh-6.5rem))] flex flex-col lg:rounded-2xl lg:border border-gray-800 bg-[#141418] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.85)] overflow-hidden origin-bottom lg:origin-bottom-right transition-[opacity,transform] duration-200 ease-out ${
           open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
         }`}
         aria-hidden={!open}
