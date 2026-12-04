@@ -28,7 +28,7 @@ const Linkified = ({ text, cvLabel }: { text: string; cvLabel: string }) => {
         {...(isCv ? { download: '' } : isMail ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
         className={isCv
           ? 'inline-flex items-center gap-1 my-0.5 px-2 py-0.5 rounded-md border border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500 hover:text-black no-underline transition-colors'
-          : 'text-orange-300 underline decoration-orange-500/50 underline-offset-2 hover:text-orange-200 break-all'}
+          : 'text-orange-300 underline decoration-orange-500/50 underline-offset-2 hover:text-orange-200 break-words'}
       >
         {isCv ? `⬇ ${cvLabel}` : raw.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
       </a>,

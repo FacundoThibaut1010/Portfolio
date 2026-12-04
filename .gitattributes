@@ -1,0 +1,6 @@
+# Never touch line endings inside binary files
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
