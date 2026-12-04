@@ -16,6 +16,21 @@ const audio = () => {
   return ctx;
 };
 
+/**
+ * Mobile Safari keeps Web Audio muted until a sound starts inside a user gesture. Called on touches and
+ * clicks: plays one silent sample the first time and resumes the context whenever it got suspended.
+ */
+let unlocked = false;
+export function unlockAudio() {
+  const a = audio();
+  if (!a || unlocked) return;
+  const src = a.createBufferSource();
+  src.buffer = a.createBuffer(1, 1, 22050);
+  src.connect(a.destination);
+  src.start(0);
+  unlocked = true;
+}
+
 /** Click: two quick square-wave chirps, like a retro terminal confirming a command. */
 export function playClick() {
   if (!enabled) return;

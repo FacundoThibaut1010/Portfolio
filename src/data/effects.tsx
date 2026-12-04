@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { playClick, playKey, setSoundEnabled } from '../utils/sfx';
+import { playClick, playKey, setSoundEnabled, unlockAudio } from '../utils/sfx';
 
 type Effects = {
   pulses: boolean;
@@ -45,16 +45,25 @@ export const EffectsProvider = ({ children }: { children: ReactNode }) => {
       if (el?.closest('[data-no-sfx]')) return; // the sound switch handles its own feedback
       if (el?.closest('button, a, [role="button"], input[type="submit"], [data-sfx]')) playClick();
     };
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (!el || !el.matches('input, textarea')) return;
-      if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') playKey();
-    };
+    // 'input' fires for every typed character on any keyboard. Phone keyboards don't report the key in
+    // keydown (Android sends "Unidentified"), so listening to keydown alone left mobile typing silent.
+    const isField = (t: EventTarget | null) => t instanceof HTMLElement && t.matches('input, textarea');
+    const onInput = (e: Event) => { if (isField(e.target)) playKey(); };
+    // Enter that sends the chat doesn't change the text (no 'input' event): tick it here
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && isField(e.target)) playKey(); };
+    // iOS only lets audio start inside a touch/click: unlock it on the first one
+    const unlock = () => unlockAudio();
     window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('input', onInput, true);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('touchend', unlock, { passive: true });
+    window.addEventListener('click', unlock);
     return () => {
       window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('input', onInput, true);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('touchend', unlock);
+      window.removeEventListener('click', unlock);
     };
   }, []);
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Phone, Play, X, FileCode2 } from 'lucide-react';
+import { Phone, Play, X, FileCode2, Download } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { MacWindow } from '../ui/MacWindow';
 import type { Translations } from '../../data/translations';
@@ -126,7 +126,20 @@ export const Contact = ({ t }: { t: Translations }) => {
 
                 {/* Línea 9: Location (NARANJA SUAVE) */}
                 <div className="pl-3 sm:pl-5 h-[24px] leading-[24px]">
-                  <span className="text-[#ef8b51]">{t.contact_json_loc_key}</span>: <span className="text-[#ef8b51]/80">{t.contact_json_loc_val}</span>
+                  <span className="text-[#ef8b51]">{t.contact_json_loc_key}</span>: <span className="text-[#ef8b51]/80">{t.contact_json_loc_val}</span>,
+                </div>
+
+                {/* CV download (PDF in the site's language) */}
+                <div className="pl-3 sm:pl-5 h-[24px] leading-[24px] flex items-center">
+                  <span className="text-[#ef8b51]">"cv"</span>:
+                  <a
+                    href={t.contact_cv_file}
+                    download
+                    className="ml-1.5 inline-flex items-center gap-1 h-[19px] sm:h-[21px] px-2 rounded-md border border-orange-500/50 bg-orange-500/10 text-orange-400 hover:bg-orange-500 hover:text-black transition-colors leading-none"
+                  >
+                    <Download size={12} strokeWidth={2.5} />
+                    {t.contact_cv_label}
+                  </a>
                 </div>
 
                 {/* Línea 10: Cierre JSON */}

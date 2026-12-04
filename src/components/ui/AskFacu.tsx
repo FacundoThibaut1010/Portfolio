@@ -5,6 +5,41 @@ import type { Translations } from '../../data/translations';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
+// Links inside the AI's replies: full URLs, bare domains (rodadevelop.com, *.vercel.app...), the CV PDFs
+// (/cv/...pdf) and emails. Trailing punctuation stays out of the link.
+const LINK_RE = /(https?:\/\/[^\s<>()]+|\/cv\/[\w.-]+\.pdf|[\w.+-]+@[\w-]+\.[\w.]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:vercel\.app|com\.ar|com|dev|app|io|me)(?:\/[^\s<>()]*)?)/gi;
+
+const Linkified = ({ text, cvLabel }: { text: string; cvLabel: string }) => {
+  const out: (string | JSX.Element)[] = [];
+  let last = 0;
+  for (const m of text.matchAll(LINK_RE)) {
+    let raw = m[0];
+    const trail = raw.match(/[.,;:!?)\]]+$/)?.[0] ?? '';
+    raw = raw.slice(0, raw.length - trail.length);
+    const start = m.index ?? 0;
+    out.push(text.slice(last, start));
+    const isCv = raw.startsWith('/cv/');
+    const isMail = !isCv && raw.includes('@') && !raw.includes('/');
+    const href = isCv ? raw : isMail ? `mailto:${raw}` : /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    out.push(
+      <a
+        key={start}
+        href={href}
+        {...(isCv ? { download: '' } : isMail ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
+        className={isCv
+          ? 'inline-flex items-center gap-1 my-0.5 px-2 py-0.5 rounded-md border border-orange-500/50 bg-orange-500/10 text-orange-300 hover:bg-orange-500 hover:text-black no-underline transition-colors'
+          : 'text-orange-300 underline decoration-orange-500/50 underline-offset-2 hover:text-orange-200 break-all'}
+      >
+        {isCv ? `⬇ ${cvLabel}` : raw.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+      </a>,
+    );
+    out.push(trail);
+    last = start + m[0].length;
+  }
+  out.push(text.slice(last));
+  return <>{out}</>;
+};
+
 const PHOTO = '/projets/fotoFacu.jpeg';
 
 /** Dispatch on window to open the chat (used by the mobile navigation). */
@@ -228,7 +263,7 @@ export const AskFacu = ({ t, lang }: { t: Translations; lang: 'en' | 'es' }) => 
                 <div key={i} className="flex gap-2.5">
                   <img src={PHOTO} alt="" className="w-7 h-7 rounded-full object-cover object-top shrink-0 mt-0.5" draggable={false} />
                   <p className="max-w-[85%] text-[13px] leading-relaxed text-gray-200 bg-[#1e1e25] border border-gray-800 rounded-2xl rounded-tl-sm px-3.5 py-2.5 whitespace-pre-wrap break-words">
-                    {m.content || <TypingMascot label={t.chat_typing} />}
+                    {m.content ? <Linkified text={m.content} cvLabel={t.contact_cv_label} /> : <TypingMascot label={t.chat_typing} />}
                   </p>
                 </div>
               ),
