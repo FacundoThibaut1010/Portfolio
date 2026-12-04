@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, Sparkles, X } from 'lucide-react';
+import { ArrowUp, ChevronUp, Lightbulb, Sparkles, X } from 'lucide-react';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
 const PHOTO = '/projets/fotoFacu.jpeg';
+
+/** Dispatch on window to open the chat (used by the mobile navigation). */
+export const OPEN_EVENT = 'askfacu:open';
+export const openAskFacu = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 /**
  * "Facu IA": desktop chat under the side navigation. Facundo's photo opens a small panel where
@@ -14,11 +18,14 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showIdeas, setShowIdeas] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const suggestions: string[] = [t.chat_q1, t.chat_q2, t.chat_q3, t.chat_q4];
+  // Full list, always reachable from the "Suggested questions" toggle above the input
+  const allSuggestions: string[] = [t.chat_q1, t.chat_q2, t.chat_q3, t.chat_q5, t.chat_q6, t.chat_q7, t.chat_q4, t.chat_q8];
 
   // Keep the latest message in view while the reply streams in
   useEffect(() => {
@@ -29,16 +36,35 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
   useEffect(() => {
     if (!open) return;
     const id = window.setTimeout(() => inputRef.current?.focus(), 180);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setShowIdeas((s) => { if (!s) setOpen(false); return false; });
+    };
     window.addEventListener('keydown', onKey);
     return () => { window.clearTimeout(id); window.removeEventListener('keydown', onKey); };
   }, [open]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // The mobile top bar opens the chat with this event (no floating button covering the page on phones)
+  useEffect(() => {
+    const openChat = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, openChat);
+    return () => window.removeEventListener(OPEN_EVENT, openChat);
+  }, []);
+
+  // Phones: the chat is full screen, so the page behind must not scroll
+  useEffect(() => {
+    if (!open || window.innerWidth >= 1024) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
+
   const send = async (raw: string) => {
     const question = raw.trim().slice(0, 800);
     if (!question || busy) return;
+    setShowIdeas(false);
     const history: Msg[] = [...messages, { role: 'user', content: question }];
     setMessages([...history, { role: 'assistant', content: '' }]);
     setInput('');
@@ -84,14 +110,14 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
   };
 
   return (
-    <div className="hidden lg:block" data-grid-shield>
+    <div data-grid-shield>
       {/* Launcher: the photo, in the column of the side navigation */}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label={t.chat_open}
-        className="group fixed right-2 bottom-6 z-[60] w-16 h-16 flex items-center justify-center"
+        className="group fixed right-2 bottom-6 z-[60] w-16 h-16 hidden lg:flex items-center justify-center"
       >
         <span className="absolute right-16 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none bg-[#1e1e24] border border-gray-700/50 rounded-md px-3 py-1.5 whitespace-nowrap font-mono text-[11px] text-gray-200">
           {open ? t.chat_close : t.chat_open}
@@ -116,13 +142,13 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
       <div
         role="dialog"
         aria-label={t.chat_title}
-        className={`fixed right-[5.25rem] bottom-6 z-[60] w-[380px] h-[min(560px,calc(100svh-6.5rem))] flex flex-col rounded-2xl border border-gray-800 bg-[#141418] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.85)] overflow-hidden origin-bottom-right transition-[opacity,transform] duration-200 ease-out ${
+        className={`fixed inset-0 z-[200] h-[100dvh] w-full lg:inset-auto lg:right-[5.25rem] lg:bottom-6 lg:z-[60] lg:w-[380px] lg:h-[min(560px,calc(100svh-6.5rem))] flex flex-col lg:rounded-2xl lg:border border-gray-800 bg-[#141418] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.85)] overflow-hidden origin-bottom lg:origin-bottom-right transition-[opacity,transform] duration-200 ease-out ${
           open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
         }`}
         aria-hidden={!open}
       >
         {/* Header */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 bg-[#1a1a20]">
+        <div className="flex items-center gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b border-gray-800 bg-[#1a1a20]">
           <span className="relative shrink-0">
             <img src={PHOTO} alt="" className="w-9 h-9 rounded-full object-cover object-top" draggable={false} />
             <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#1a1a20]" />
@@ -133,8 +159,8 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
             </p>
             <p className="font-mono text-[10px] text-gray-500 truncate">{t.chat_subtitle}</p>
           </div>
-          <button type="button" onClick={() => setOpen(false)} aria-label={t.chat_close} className="text-gray-500 hover:text-gray-200 transition-colors p-1">
-            <X size={16} />
+          <button type="button" onClick={() => setOpen(false)} aria-label={t.chat_close} className="text-gray-400 hover:text-gray-200 transition-colors p-2 -mr-1 lg:p-1">
+            <X size={20} className="lg:w-4 lg:h-4" />
           </button>
         </div>
 
@@ -185,8 +211,46 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
           )}
         </div>
 
+        {/* Suggested questions: a toggle that unfolds the full list over the conversation */}
+        <div className="relative border-t border-gray-800 bg-[#16161b]">
+          <div
+            className={`absolute inset-x-0 bottom-full border-t border-gray-800 bg-[#16161b]/[0.98] px-3 pt-3 pb-2 transition-[opacity,transform] duration-200 ease-out origin-bottom ${
+              showIdeas ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
+            }`}
+            aria-hidden={!showIdeas}
+          >
+            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-gray-500">{t.chat_ideas_title}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {allSuggestions.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  tabIndex={showIdeas ? 0 : -1}
+                  disabled={busy}
+                  onClick={() => send(q)}
+                  className="text-left text-[12px] text-orange-300 border border-orange-500/30 bg-orange-500/5 hover:bg-orange-500/15 hover:border-orange-500/60 disabled:opacity-40 rounded-full px-3 py-1.5 transition-colors"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowIdeas((v) => !v)}
+            aria-expanded={showIdeas}
+            className="w-full flex items-center justify-between px-4 py-2 font-mono text-[11px] uppercase tracking-[0.15em] text-gray-400 hover:text-orange-400 transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <Lightbulb size={13} className="text-orange-500" />
+              {t.chat_ideas}
+            </span>
+            <ChevronUp size={14} className={`transition-transform duration-200 ${showIdeas ? 'rotate-0' : 'rotate-180'}`} />
+          </button>
+        </div>
+
         {/* Input */}
-        <form onSubmit={onSubmit} className="border-t border-gray-800 p-3 bg-[#16161b]">
+        <form onSubmit={onSubmit} className="border-t border-gray-800 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#16161b]">
           <div className="flex items-end gap-2 rounded-xl border border-gray-800 bg-black/30 focus-within:border-orange-500/50 transition-colors px-3 py-2">
             <textarea
               ref={inputRef}
@@ -198,7 +262,7 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
                 if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); }
               }}
               placeholder={t.chat_placeholder}
-              className="flex-1 resize-none bg-transparent text-[13px] text-gray-100 placeholder:text-gray-600 outline-none max-h-24 py-1"
+              className="flex-1 resize-none bg-transparent text-[16px] lg:text-[13px] text-gray-100 placeholder:text-gray-600 outline-none max-h-24 py-1"
             />
             <button
               type="submit"

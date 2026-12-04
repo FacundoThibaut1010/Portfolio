@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 
-import { Cpu, Folder, Phone, Menu, X } from 'lucide-react';
+import { Cpu, Folder, Phone, Menu, X, Sparkles } from 'lucide-react';
+import { openAskFacu } from '../ui/AskFacu';
 
 import { stopSmoothScroll } from '../../utils/smoothScroll';
 
@@ -168,6 +169,21 @@ export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang
 
 
 
+          <div className="flex items-center gap-2">
+
+          {/* Chat con la IA: vive en la barra, así no tapa nada de la página */}
+          <button
+            type="button"
+            onClick={() => { setIsMobileOpen(false); openAskFacu(); }}
+            aria-label={t.chat_open}
+            className={`h-11 pl-3 pr-3.5 flex items-center gap-1.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-widest transition-all active:scale-90 ${scrolled
+              ? 'bg-orange-500/10 border border-orange-500/40 text-orange-400'
+              : 'bg-white/5 border border-white/10 text-orange-300'
+              }`}
+          >
+            <Sparkles size={15} /> IA
+          </button>
+
           {/* Botón de Menú más sutil */}
 
           <button
@@ -187,6 +203,8 @@ export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang
             {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
 
           </button>
+
+          </div>
 
         </div>
 
