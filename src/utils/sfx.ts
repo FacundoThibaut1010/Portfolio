@@ -8,7 +8,7 @@ export const setSoundEnabled = (on: boolean) => { enabled = on; };
 
 const audio = () => {
   if (!ctx) {
-    const AC = window.AudioContext || (window as any).webkitAudioContext;
+    const AC = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
   }

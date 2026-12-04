@@ -1,4 +1,5 @@
 import { Code } from 'lucide-react';
+import type { Translations } from './translations';
 
 export const TechLogos = {
   // SVG Oficial de React
@@ -35,7 +36,7 @@ export type Project = {
   live?: string;
 };
 
-export const getProjects = (t: any): Project[] => [
+export const getProjects = (t: Translations): Project[] => [
   {
     name: 'Roda',
     type: t.proj_type_web,

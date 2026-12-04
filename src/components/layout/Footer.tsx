@@ -1,4 +1,5 @@
-export const Footer = ({ t }: { t: any }) => {
+import type { Translations } from '../../data/translations';
+export const Footer = ({ t }: { t: Translations }) => {
   return (
     <footer className="mt-2 md:mt-2 pb-10 flex flex-col items-center text-center font-mono px-4">
 

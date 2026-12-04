@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, ChevronUp, Lightbulb, Sparkles, X } from 'lucide-react';
+import { TypingMascot } from './TypingMascot';
+import type { Translations } from '../../data/translations';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -13,7 +15,7 @@ export const openAskFacu = () => window.dispatchEvent(new Event(OPEN_EVENT));
  * "Facu IA": desktop chat under the side navigation. Facundo's photo opens a small panel where
  * visitors talk to an AI that knows his profile and projects (POST /api/chat, streamed text).
  */
-export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
+export const AskFacu = ({ t, lang }: { t: Translations; lang: 'en' | 'es' }) => {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
@@ -226,11 +228,7 @@ export const AskFacu = ({ t, lang }: { t: any; lang: 'en' | 'es' }) => {
                 <div key={i} className="flex gap-2.5">
                   <img src={PHOTO} alt="" className="w-7 h-7 rounded-full object-cover object-top shrink-0 mt-0.5" draggable={false} />
                   <p className="max-w-[85%] text-[13px] leading-relaxed text-gray-200 bg-[#1e1e25] border border-gray-800 rounded-2xl rounded-tl-sm px-3.5 py-2.5 whitespace-pre-wrap break-words">
-                    {m.content || (
-                      <span className="wait-dots text-gray-400 text-base leading-none" aria-label={t.chat_typing}>
-                        <span>.</span><span>.</span><span>.</span>
-                      </span>
-                    )}
+                    {m.content || <TypingMascot label={t.chat_typing} />}
                   </p>
                 </div>
               ),

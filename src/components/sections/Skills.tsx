@@ -4,10 +4,11 @@ import { Cpu } from 'lucide-react';
 import { SkillSphere, SkillCategory, SKILL_COUNTS, SKILL_TOTAL } from '../SkillSphere';
 import { containerVariants, itemVariants } from '../../utils/animations';
 import { StableText } from '../../data/lang';
+import type { Translations } from '../../data/translations';
 
 const CATS: (SkillCategory | null)[] = [null, 'frontend', 'backend', 'data', 'devops'];
 
-export const Skills = ({ t }: { t: any }) => {
+export const Skills = ({ t }: { t: Translations }) => {
   const [activeCat, setActiveCat] = useState<SkillCategory | null>(null);
 
   // The sphere is drawn at the real pixel size of its stage (no CSS scaling, so text and icons stay sharp).

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, memo } from 'react';
 
-import { translations } from './data/translations';
+import { translations, type Translations } from './data/translations';
 
 import { initSmoothScroll, scrollToId } from './utils/smoothScroll';
 
@@ -49,7 +49,7 @@ const PortfolioUI = () => {
 
   const [lang, setLang] = useState<'en' | 'es'>('es');
 
-  const t = translations[lang] as any;
+  const t: Translations = translations[lang];
 
   const [isProjectOpen, setIsProjectOpen] = useState(false);
 

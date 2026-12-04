@@ -71,6 +71,33 @@ html.lenis body {
   .wait-dots span { animation: none; opacity: 1; }
 }
 
+/* Chat "typing" mascot: arms tap the keyboard in turns, the key lights up, the body bobs and blinks */
+.mascot-arm-l, .mascot-arm-r, .mascot-key-l, .mascot-key-r { animation: mascot-tap 0.36s steps(1, end) infinite; }
+.mascot-arm-r, .mascot-key-r { animation-delay: 0.18s; }
+.mascot-key-l, .mascot-key-r { animation-name: mascot-key; }
+@keyframes mascot-tap {
+  0% { transform: translateY(1px); }
+  50% { transform: translateY(0); }
+}
+@keyframes mascot-key {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.mascot-body { animation: mascot-bob 0.72s steps(1, end) infinite; }
+@keyframes mascot-bob {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-0.5px); }
+}
+.mascot-eyes { transform-box: fill-box; transform-origin: center; animation: mascot-blink 3.2s steps(1, end) infinite; }
+@keyframes mascot-blink {
+  0%, 92% { transform: scaleY(1); }
+  94% { transform: scaleY(0.2); }
+  97% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-arm-l, .mascot-arm-r, .mascot-key-l, .mascot-key-r, .mascot-body, .mascot-eyes { animation: none; }
+}
+
 /* Skills planet core: slow breathing glow */
 .sphere-core { animation: sphere-breathe 5s ease-in-out infinite; }
 @keyframes sphere-breathe {

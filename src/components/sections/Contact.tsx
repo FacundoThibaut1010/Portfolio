@@ -3,8 +3,9 @@ import { motion } from 'framer-motion';
 import { Phone, Play, X, FileCode2 } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { MacWindow } from '../ui/MacWindow';
+import type { Translations } from '../../data/translations';
 
-export const Contact = ({ t }: { t: any }) => {
+export const Contact = ({ t }: { t: Translations }) => {
   // The sendMessage.ts tab can be closed and reopened like in a real editor (typed text is kept)
   const [tabOpen, setTabOpen] = useState(true);
   const [formData, setFormData] = useState({

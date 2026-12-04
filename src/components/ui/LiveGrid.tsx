@@ -92,7 +92,7 @@ export const LiveGrid = ({ enabled = true }: { enabled?: boolean }) => {
       cached = next;
     };
     const idle = (fn: () => void) =>
-      ('requestIdleCallback' in window ? (window as any).requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 0));
+      ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 500 }) : setTimeout(fn, 0));
     collect();
     // Re-scan only when the layout actually changes (below) or the language/section content swaps,
     // not on a timer: the scan reads computed styles of many elements and used to cause hitches.

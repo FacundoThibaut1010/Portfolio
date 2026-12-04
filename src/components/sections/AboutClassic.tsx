@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Settings, Coffee } from 'lucide-react';
 import { StableText } from '../../data/lang';
+import type { Translations } from '../../data/translations';
 
 // Per-card scroll reveal: rises and fades in when the card itself reaches the screen
 const reveal = (delay = 0) => ({
@@ -11,7 +12,7 @@ const reveal = (delay = 0) => ({
 });
 
 /** Desktop "Sobre mí": the card layout (profile, terminal log and metrics) with per-card reveal. */
-export const AboutClassic = ({ t }: { t: any; scrollTo?: (id: string) => void }) => {
+export const AboutClassic = ({ t }: { t: Translations; scrollTo?: (id: string) => void }) => {
   const rows = [
     { k: t.about_operator, v: <span className="text-orange-500 font-bold tracking-widest">FACUNDO THIBAUT</span> },
     { k: t.about_role, v: <span className="text-[#61afef] font-medium tracking-wide">{t.about_dev_role}</span> },

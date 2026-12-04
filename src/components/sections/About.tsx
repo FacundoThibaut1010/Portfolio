@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { translations } from '../../data/translations';
+import { translations, type Translations } from '../../data/translations';
 import { useLang, StableText, type Lang } from '../../data/lang';
 import { SKILL_TOTAL } from '../SkillSphere';
 import { AboutClassic } from './AboutClassic';
@@ -43,7 +43,7 @@ const Label = ({ n, children }: { n: string; children: ReactNode }) => (
  * "Sobre mí": title + statement scroll normally; from the photo on, the screen pins and the
  * panels travel sideways while you scroll down (GSAP ScrollTrigger horizontal scroll).
  */
-export const About = ({ t }: { t: any; scrollTo?: (id: string) => void }) => {
+export const About = ({ t }: { t: Translations; scrollTo?: (id: string) => void }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);

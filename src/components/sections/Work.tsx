@@ -7,7 +7,8 @@ import { getProjects, Project } from '../../data/projects';
 import { LaptopMockup } from '../ui/LaptopMockup';
 import { LivePreview } from '../ui/LivePreview';
 import { EffectsToggles } from '../ui/EffectsToggles';
-import { translations } from '../../data/translations';
+import { TechLogo } from '../ui/TechLogo';
+import { translations, type Translations } from '../../data/translations';
 import { StableText } from '../../data/lang';
 import { scrollToId, jumpToTop } from '../../utils/smoothScroll';
 
@@ -31,14 +32,14 @@ const TECH_ICONS: Record<string, string> = {
   'Javascript': '/projets/kisspng-javascript-clip-art-openclipart-logo-number-1713949408965-Photoroom.png',
   'JavaScript': '/projets/kisspng-javascript-clip-art-openclipart-logo-number-1713949408965-Photoroom.png',
   'Spring mvc': '/projets/spring-Photoroom.png',
-  'MySql': '/projets/mysql-6-logo-png-transparent-Photoroom.png',
+  'MySql': '/projets/mysql.webp',
   'React': '/projets/react-logo-png_seeklogo-507247-Photoroom.png',
   'React.js': '/projets/react-logo-png_seeklogo-507247-Photoroom.png',
   'TypeScript': '/projets/png-transparent-angularjs-typescript-javascript-vue-js-others-blue-angle-text-thumbnail-Photoroom.png',
   'Node.js': '/projets/87-879058_formation-node-js-node-js-logo-vector-Photoroom.png',
   'Angular': '/projets/java-logo-angular-angularjs-software-testing-template-computer-icons-computer-font-ppt-png-clipart-thumbnail-Photoroom.png',
   'Python': '/projets/hd-python-logo-symbol-transparent-png-735811696257415dbkifcuokn-Photoroom.png',
-  'MySQL': '/projets/mysql-6-logo-png-transparent-Photoroom.png',
+  'MySQL': '/projets/mysql.webp',
   'SQLite': '/projets/sqlite.png',
   'Framer Motion': '/projets/frameMotion.png',
   'Vite': '/projets/vite.png',
@@ -175,7 +176,7 @@ const MobileCarousel = ({
   );
 };
 
-export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: any, setIsProjectOpen: (val: boolean) => void, lang: 'en' | 'es', setLang: (l: 'en' | 'es') => void }) => {
+export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: Translations, setIsProjectOpen: (val: boolean) => void, lang: 'en' | 'es', setLang: (l: 'en' | 'es') => void }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [mobileSel, setMobileSel] = useState(0);
   const [selectedProjectIndex, setSelectedProjectIndex] = useState<number | null>(null);
@@ -307,7 +308,7 @@ export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: any, setIsProj
                         key={i}
                         className="relative cursor-pointer overflow-hidden rounded-2xl shrink-0 select-none"
                         style={{
-                          WebkitTouchCallout: 'none' as any,
+                          WebkitTouchCallout: 'none',
                           boxShadow: isHov
                             ? '0 0 0 2px rgba(249,115,22,0.7), 0 20px 50px -15px rgba(249,115,22,0.35)'
                             : '0 0 0 1px rgba(255,255,255,0.08)',
@@ -402,7 +403,7 @@ export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: any, setIsProj
                 </div>
 
                 {/* Info strip — fixed height: shows the hovered project's details or a hint */}
-                <div data-grid-shield className="w-full max-w-3xl h-[8.5rem] sm:h-[6.5rem] mt-3 relative">
+                <div data-grid-shield className="w-full max-w-3xl h-[9.5rem] sm:h-[6.5rem] mt-3 relative">
                   <AnimatePresence mode="wait" initial={false}>
                     {activeIdx !== null ? (
                       <motion.div
@@ -418,6 +419,12 @@ export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: any, setIsProj
                           <span className="text-orange-500 font-bold">
                             {String(activeIdx + 1).padStart(2, '0')} / {String(projects.length).padStart(2, '0')}
                           </span>
+                          {isMobile ? (
+                            // Phones: every technology as a small logo (names take too much room)
+                            <div className="flex flex-wrap justify-center gap-1.5">
+                              {projects[activeIdx].tech.map((tech: string) => <TechLogo key={tech} tech={tech} />)}
+                            </div>
+                          ) : (
                           <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2">
                             {projects[activeIdx].tech.slice(0, 4).map((tech: string) => (
                               <span key={tech} className="text-gray-400 border border-gray-800 bg-gray-900/60 rounded-full px-2.5 py-0.5 tracking-[0.12em]">
@@ -425,6 +432,7 @@ export const Work = ({ t, setIsProjectOpen, lang, setLang }: { t: any, setIsProj
                               </span>
                             ))}
                           </div>
+                          )}
                         </div>
                         <p className="text-gray-400 text-xs sm:text-sm font-mono leading-relaxed line-clamp-2 max-w-2xl">
                           {projects[activeIdx].desc}

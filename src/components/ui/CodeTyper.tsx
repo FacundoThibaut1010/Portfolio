@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { playKey } from '../../utils/sfx';
+
+// Shared by every editor instance (inline + full screen) so the key ticks never play twice
+let lastKeySound = 0;
 
 export type CodeToken = { text: string; className: string };
 export type CodeLine = { indent: number; tokens: CodeToken[] };
@@ -77,6 +81,8 @@ export const CodeTyper = ({ lines, runKey, startedAt, hint, onDone, onCaretMove 
       let next = shown;
       while (next < total && schedule[next] <= elapsed) next++;
       if (next !== shown) {
+        // Same mechanical key tick as the loading screen (playKey stays silent when sound is off)
+        if (/\S/.test(seq[next - 1] ?? '') && now - lastKeySound > 55) { playKey(); lastKeySound = now; }
         shown = next;
         setProgress({ key: runKey, n: shown });
       }

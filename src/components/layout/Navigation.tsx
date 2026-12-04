@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import type { Translations, TranslationKey } from '../../data/translations';
 
 import { Cpu, Folder, Phone, Menu, X, Sparkles } from 'lucide-react';
 import { openAskFacu } from '../ui/AskFacu';
@@ -9,7 +10,7 @@ import { EffectsToggles } from '../ui/EffectsToggles';
 
 
 
-export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang }: { t: any, activeSection: string, scrollTo: (id: string) => void, sections: string[], lang?: 'en' | 'es', setLang?: (lang: 'en' | 'es') => void }) => {
+export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang }: { t: Translations, activeSection: string, scrollTo: (id: string) => void, sections: string[], lang?: 'en' | 'es', setLang?: (lang: 'en' | 'es') => void }) => {
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
@@ -77,7 +78,7 @@ export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang
 
                 <span className="text-orange-500 font-mono text-sm mr-2 font-bold">&gt;</span>
 
-                <span className="text-gray-300 text-sm font-semibold capitalize font-mono tracking-widest">{t[`nav_${sec}`]}</span>
+                <span className="text-gray-300 text-sm font-semibold capitalize font-mono tracking-widest">{t[`nav_${sec}` as TranslationKey]}</span>
 
               </div>
 
@@ -157,7 +158,7 @@ export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang
 
                 <span className="text-orange-500 font-mono text-[10px] font-medium uppercase tracking-widest opacity-80">
 
-                  {t[`nav_${activeSection}`] || activeSection}
+                  {t[`nav_${activeSection}` as TranslationKey] || activeSection}
 
                 </span>
 
@@ -249,7 +250,7 @@ export const Navigation = ({ t, activeSection, scrollTo, sections, lang, setLang
 
                 <span className={`justify-self-end font-mono tabular-nums transition-all duration-300 ${activeSection === sec ? 'text-lg font-black text-orange-500 drop-shadow-[0_0_10px_rgba(249,115,22,0.6)]' : 'text-sm font-bold text-orange-500/35'}`}>0{idx + 1}</span>
 
-                <span className="text-left">{t[`nav_${sec}`]}</span>
+                <span className="text-left">{t[`nav_${sec}` as TranslationKey]}</span>
                 <span aria-hidden />
 
               </button>

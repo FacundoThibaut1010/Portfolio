@@ -44,9 +44,23 @@ function localApi(): Plugin {
   };
 }
 
+/**
+ * Fills %SITE_URL% in index.html (canonical, Open Graph image...). Link previews need absolute URLs.
+ * Uses SITE_URL if set (e.g. a custom domain), otherwise the production domain Vercel gives every build.
+ */
+function siteUrl(env: Record<string, string>): Plugin {
+  const vercel = env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url = (env.SITE_URL || (vercel ? `https://${vercel}` : 'http://localhost:5173')).replace(/\/+$/, '');
+  return {
+    name: 'site-url',
+    // 'pre': before Vite parses the HTML's URLs (it can't decode the placeholder)
+    transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE_URL%', url) },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
-  return { plugins: [react(), localApi()] };
+  return { plugins: [react(), localApi(), siteUrl(env)] };
 })

@@ -4,7 +4,7 @@ import { ExternalLink, Play, Folder, RotateCcw, Loader2 } from 'lucide-react';
 import { CodeTyper, CodeLine } from '../ui/CodeTyper';
 import { StableText } from '../../data/lang';
 import { MacWindow } from '../ui/MacWindow';
-import { translations } from '../../data/translations';
+import { translations, type Translations } from '../../data/translations';
 
 // Syntax colors (One Dark)
 const C = {
@@ -32,8 +32,7 @@ const LiveClock = () => {
   return <span className="tabular-nums">{time}</span>;
 };
 
-export const Hero = ({ t, lang, scrollTo }: { t: any, lang: string, scrollTo: (id: string) => void }) => {
-  const [waHovered, setWaHovered] = useState(false);
+export const Hero = ({ t, lang, scrollTo }: { t: Translations, lang: string, scrollTo: (id: string) => void }) => {
   const [status, setStatus] = useState<Status>('idle');
   const [runId, setRunId] = useState(0);
   // Caret position is written straight into the status bar (no hero re-render per typed character)
@@ -131,11 +130,6 @@ export const Hero = ({ t, lang, scrollTo }: { t: any, lang: string, scrollTo: (i
               href="https://wa.me/541171247355"
               target="_blank"
               rel="noopener noreferrer"
-              onMouseEnter={() => setWaHovered(true)}
-              onMouseLeave={() => setWaHovered(false)}
-              onTouchStart={() => setWaHovered(true)}
-              onTouchEnd={() => setWaHovered(false)}
-              onTouchCancel={() => setWaHovered(false)}
               onContextMenu={(e) => e.preventDefault()}
               className="group relative flex items-center justify-between gap-5 border border-gray-700 bg-[#16161a]/80 hover:bg-[#1e2a1e] hover:border-[#25D366]/40 rounded-2xl p-3 sm:p-4 xl:p-5 w-full sm:flex-[1.4] min-w-0 shadow-lg overflow-hidden transition-colors"
             >
