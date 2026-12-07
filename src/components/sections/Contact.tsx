@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Phone, Play, X, FileCode2, Download } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
@@ -15,14 +15,89 @@ export const Contact = ({ t }: { t: Translations }) => {
     message: ''
   });
 
+  // Own validation (the browser's "Please fill out this field" bubble can't be styled)
+  type Field = keyof typeof formData;
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const fieldRefs = useRef<Partial<Record<Field, HTMLInputElement | HTMLTextAreaElement | null>>>({});
+
+  const validate = () => {
+    const e: Partial<Record<Field, string>> = {};
+    if (!formData.name.trim()) e.name = t.contact_err_name;
+    if (!formData.email.trim()) e.email = t.contact_err_email;
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(formData.email.trim())) e.email = t.contact_err_email_invalid;
+    if (!formData.subject.trim()) e.subject = t.contact_err_subject;
+    if (!formData.message.trim()) e.message = t.contact_err_message;
+    return e;
+  };
+
+  // Props shared by every input: value, typing clears that field's error, styles (red when invalid)
+  const bind = (k: Field) => ({
+    id: `contact-${k}`,
+    name: k,
+    value: formData[k],
+    ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => { fieldRefs.current[k] = el; },
+    'aria-invalid': !!errors[k],
+    'aria-describedby': errors[k] ? `contact-${k}-error` : undefined,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setFormData((d) => ({ ...d, [k]: e.target.value }));
+      if (errors[k]) setErrors((er) => ({ ...er, [k]: undefined }));
+    },
+    className: `w-full bg-[#0d0d0f] border rounded-xl px-4 py-2.5 text-[16px] sm:text-sm outline-none transition-colors font-mono text-gray-300 placeholder:text-gray-600 resize-none ${
+      errors[k] ? 'border-red-500/70 focus:border-red-400 shadow-[0_0_0_3px_rgba(239,68,68,0.12)]' : 'border-gray-800 focus:border-orange-500/50'
+    }`,
+  });
+
+  const field = (k: Field, label: string, control: React.ReactNode) => (
+    <div className="space-y-2">
+      <label htmlFor={`contact-${k}`} className={`text-[10px] font-mono uppercase tracking-widest transition-colors ${errors[k] ? 'text-red-400' : 'text-gray-500'}`}>{label}</label>
+      {control}
+      <AnimatePresence initial={false}>
+        {errors[k] && (
+          <motion.p
+            key={errors[k]}
+            id={`contact-${k}-error`}
+            role="alert"
+            initial={{ opacity: 0, y: -4, height: 0 }}
+            animate={{ opacity: 1, y: 0, height: 'auto' }}
+            exit={{ opacity: 0, y: -4, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="flex items-center gap-1.5 font-mono text-[11px] text-red-400 overflow-hidden"
+          >
+            <span className="font-bold">✕</span> {errors[k]}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+
   const handleWhatsApp = (e: React.FormEvent) => {
     e.preventDefault();
+    const found = validate();
+    if (Object.keys(found).length) {
+      setErrors(found);
+      const first = (['name', 'email', 'subject', 'message'] as Field[]).find((k) => found[k]);
+      if (first) fieldRefs.current[first]?.focus();
+      return;
+    }
     const telefono = "541171247355";
-    const texto = `Hola! Mi nombre es *${formData.name}*.%0A%0A` +
-      `Te escribo por el siguiente asunto: *${formData.subject}*.%0A%0A` +
-      `*Mensaje:* ${formData.message}%0A%0A` +
-      `Mi correo de contacto es: ${formData.email}`;
-    window.open(`https://wa.me/${telefono}?text=${texto}`, '_blank');
+    // Tidy, professional WhatsApp message in the site's language. Encoded as a whole, so characters
+    // like & # ? or line breaks in what the visitor typed can't cut the message.
+    const clean = (v: string) => v.trim().replace(/\n{3,}/g, '\n\n');
+    const texto = [
+      t.contact_wa_greeting,
+      '',
+      t.contact_wa_intro,
+      '',
+      `👤 *${t.contact_wa_name}:* ${clean(formData.name)}`,
+      `✉️ *${t.contact_wa_email}:* ${clean(formData.email)}`,
+      `📌 *${t.contact_wa_subject}:* ${clean(formData.subject)}`,
+      '',
+      `💬 *${t.contact_wa_message}:*`,
+      clean(formData.message),
+      '',
+      t.contact_wa_closing,
+    ].join('\n');
+    window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -231,46 +306,19 @@ export const Contact = ({ t }: { t: Translations }) => {
             </AnimatePresence>
 
             <form
+              noValidate
               onSubmit={handleWhatsApp}
               aria-hidden={!tabOpen}
               className={`[grid-area:1/1] p-4 sm:p-6 lg:p-7 space-y-4 sm:space-y-5 transition-opacity duration-200 ${tabOpen ? 'opacity-100' : 'opacity-0 invisible'}`}
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">{t.contact_name}</label>
-                  <input
-                    type="text" required placeholder={t.contact_name_placeholder}
-                    className="w-full bg-[#0d0d0f] border border-gray-800 rounded-xl px-4 py-2.5 text-sm focus:border-orange-500/50 outline-none transition-all font-mono text-gray-300"
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">{t.contact_email}</label>
-                  <input
-                    type="email" required placeholder={t.contact_email_placeholder}
-                    className="w-full bg-[#0d0d0f] border border-gray-800 rounded-xl px-4 py-2.5 text-sm focus:border-orange-500/50 outline-none transition-all font-mono text-gray-300"
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  />
-                </div>
+                {field('name', t.contact_name, <input type="text" autoComplete="name" placeholder={t.contact_name_placeholder} {...bind('name')} />)}
+                {field('email', t.contact_email, <input type="email" autoComplete="email" inputMode="email" placeholder={t.contact_email_placeholder} {...bind('email')} />)}
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">{t.contact_subject}</label>
-                <input
-                  type="text" required placeholder={t.contact_subject_placeholder}
-                  className="w-full bg-[#0d0d0f] border border-gray-800 rounded-xl px-4 py-2.5 text-sm focus:border-orange-500/50 outline-none transition-all font-mono text-gray-300"
-                  onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                />
-              </div>
+              {field('subject', t.contact_subject, <input type="text" placeholder={t.contact_subject_placeholder} {...bind('subject')} />)}
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">{t.contact_message}</label>
-                <textarea
-                  rows={3} required placeholder={t.contact_message_placeholder}
-                  className="w-full bg-[#0d0d0f] border border-gray-800 rounded-xl px-4 py-2.5 text-sm focus:border-orange-500/50 outline-none transition-all font-mono resize-none text-gray-300"
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                ></textarea>
-              </div>
+              {field('message', t.contact_message, <textarea rows={3} placeholder={t.contact_message_placeholder} {...bind('message')} />)}
 
               <button type="submit" className="w-full sm:w-auto min-w-[240px] px-8 py-3 rounded-xl bg-[#3d2317] border border-orange-900/30 text-[#ef8b51] font-mono text-sm font-bold uppercase tracking-[0.15em] hover:bg-[#4d2d1d] hover:text-white transition-all duration-300 flex items-center justify-center gap-3 group">
                 <Play size={14} className="fill-[#ef8b51] group-hover:fill-white transition-colors shrink-0" />
