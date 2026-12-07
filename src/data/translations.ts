@@ -45,8 +45,6 @@ export const translations = {
     metric_exp_long: "Years building for the web",
 
     metric_tech_long: "Technologies in my stack",
-
-    metric_caf_long: "Coffee per deploy",
     about_dev_role: "FULL_STACK_DEV",
 
     footer_role: "Web Developer",
@@ -77,8 +75,8 @@ export const translations = {
     metric_exp_sub: "YRS",
     metric_proj: "PROJECTS",
     metric_proj_sub: "DEP",
-    metric_caf: "CAFFEINE",
-    metric_caf_sub: "CUPS",
+    metric_tech: "TECHNOLOGIES",
+    metric_tech_sub: "IN USE",
 
     work_title: "Selected Work",
     work_big_label: "PROJECTS",
@@ -201,8 +199,6 @@ export const translations = {
     metric_exp_long: "Años construyendo para la web",
 
     metric_tech_long: "Tecnologías en mi stack",
-
-    metric_caf_long: "Café por cada deploy",
     about_dev_role: "FULL_STACK_DEV",
 
     footer_role: "Desarrollador Web",
@@ -233,8 +229,8 @@ export const translations = {
     metric_exp_sub: "AÑOS",
     metric_proj: "PROYECTOS",
     metric_proj_sub: "DESP",
-    metric_caf: "CAFEÍNA",
-    metric_caf_sub: "TAZAS",
+    metric_tech: "TECNOLOGÍAS",
+    metric_tech_sub: "EN USO",
 
     work_title: "Proyectos Destacados",
     work_big_label: "PROYECTOS",

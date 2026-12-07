@@ -11,16 +11,18 @@ type Effects = {
 const EffectsContext = createContext<Effects>({ pulses: true, setPulses: () => {}, sound: true, setSound: () => {} });
 export const useEffects = () => useContext(EffectsContext);
 
+// Every visit starts with effects and sound ON; what the visitor switches is kept only for that visit
+// (sessionStorage: survives reloads in the same tab, resets in a new tab / new visit).
 const read = (key: string, fallback: boolean) => {
   try {
-    const v = localStorage.getItem(key);
+    const v = sessionStorage.getItem(key);
     return v === null ? fallback : v === '1';
   } catch {
     return fallback;
   }
 };
 const write = (key: string, v: boolean) => {
-  try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* storage unavailable: keep in memory only */ }
+  try { sessionStorage.setItem(key, v ? '1' : '0'); } catch { /* storage unavailable: keep in memory only */ }
 };
 
 /** Background pulses + UI sounds, both switchable and remembered per visitor. */

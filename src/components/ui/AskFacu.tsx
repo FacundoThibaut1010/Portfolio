@@ -221,7 +221,7 @@ export const AskFacu = ({ t, lang }: { t: Translations; lang: 'en' | 'es' }) => 
             <p className="text-sm font-bold text-white leading-tight">
               {t.chat_title} <span className="ml-1 align-middle font-mono text-[9px] tracking-widest text-orange-400 border border-orange-500/40 rounded px-1 py-px">IA</span>
             </p>
-            <p className="font-mono text-[10px] text-gray-500 truncate">{t.chat_subtitle}</p>
+            <p className="font-mono text-[10px] leading-snug text-gray-500">{t.chat_subtitle}</p>
           </div>
           <button type="button" onClick={() => setOpen(false)} aria-label={t.chat_close} className="text-gray-400 hover:text-gray-200 transition-colors p-2 -mr-1 lg:p-1">
             <X size={20} className="lg:w-4 lg:h-4" />

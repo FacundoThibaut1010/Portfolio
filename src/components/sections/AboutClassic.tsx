@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Settings, Coffee } from 'lucide-react';
+import { Settings, Layers } from 'lucide-react';
+import { SKILL_TOTAL } from '../SkillSphere';
 import { StableText } from '../../data/lang';
 import type { Translations } from '../../data/translations';
 
@@ -100,7 +101,7 @@ export const AboutClassic = ({ t }: { t: Translations; scrollTo?: (id: string) =
               <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:gap-6">
                 {[
                   { title: t.metric_exp, v: '4+', sub: t.metric_exp_sub, Icon: Settings },
-                  { title: t.metric_caf, v: '∞', sub: t.metric_caf_sub, Icon: Coffee },
+                  { title: t.metric_tech, v: String(SKILL_TOTAL), sub: t.metric_tech_sub, Icon: Layers },
                 ].map((m, i) => (
                   <motion.div
                     {...reveal(0.14 + i * 0.08)}

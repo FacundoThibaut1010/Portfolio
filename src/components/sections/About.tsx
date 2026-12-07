@@ -123,8 +123,52 @@ export const About = ({ t }: { t: Translations; scrollTo?: (id: string) => void 
       });
     }, root);
 
-    const id = window.setTimeout(() => ScrollTrigger.refresh(), 500);
-    return () => { window.clearTimeout(id); ctx.revert(); };
+    // The pin's start/end are measured once; they go stale when the page around it changes size.
+    // That happened (1) coming back from a project, when every section re-mounts and keeps laying out
+    // after this effect ran, and (2) after typing in Contact, when the phone keyboard shrank the page.
+    // So: re-measure whenever the page height really changes, and once the keyboard closes.
+    // The browser bar showing/hiding while scrolling is ignored (it would re-measure mid-scroll).
+    ScrollTrigger.config({ ignoreMobileResize: true });
+    const typing = () => !!document.activeElement?.matches('input, textarea, [contenteditable="true"]');
+    let timer = 0;
+    let lastHeight = 0;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (typing()) return; // keyboard still open: wait until it closes
+        ScrollTrigger.refresh();
+        lastHeight = document.body.scrollHeight;
+      }, 250);
+    };
+    const ro = new ResizeObserver(() => {
+      // Refreshing changes the pin spacer once; only a different height means the layout moved
+      if (Math.abs(document.body.scrollHeight - lastHeight) > 2) refresh();
+    });
+    ro.observe(document.body);
+    // Keyboard closing: focus leaves the field, or the visible area comes back to full height after
+    // having dropped by a keyboard's height. (It closes in many small steps, so compare against the
+    // full height seen, not against the previous event.)
+    const vv = window.visualViewport;
+    let fullHeight = vv?.height ?? 0;
+    let keyboardOpen = false;
+    const onViewport = () => {
+      if (!vv) return;
+      fullHeight = Math.max(fullHeight, vv.height);
+      if (fullHeight - vv.height > 150) keyboardOpen = true; // much shorter than usual: a keyboard
+      else if (keyboardOpen && fullHeight - vv.height < 80) { keyboardOpen = false; refresh(); }
+    };
+    document.addEventListener('focusout', refresh);
+    vv?.addEventListener('resize', onViewport);
+    const id = window.setTimeout(refresh, 500);
+
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(timer);
+      ro.disconnect();
+      document.removeEventListener('focusout', refresh);
+      vv?.removeEventListener('resize', onViewport);
+      ctx.revert();
+    };
   }, []);
 
   const meta = [
@@ -147,7 +191,6 @@ export const About = ({ t }: { t: Translations; scrollTo?: (id: string) => void 
   const stats = [
     { to: 4 as number | null, suffix: '+', text: '', labelKey: 'metric_exp_long' },
     { to: SKILL_TOTAL as number | null, suffix: '', text: '', labelKey: 'metric_tech_long' },
-    { to: null as number | null, suffix: '', text: '∞', labelKey: 'metric_caf_long' },
   ];
 
   // Panel shell: wide, no box — just a thin divider on the left and a big index number
@@ -219,7 +262,7 @@ export const About = ({ t }: { t: Translations; scrollTo?: (id: string) => void 
               {/* 4 — Numbers */}
               <div className={panel}>
                 <span className={bigIndex} aria-hidden>03</span>
-                <div className="about-panel-inner relative w-full max-w-2xl grid grid-cols-3 gap-4 sm:gap-8">
+                <div className="about-panel-inner relative w-full max-w-xl grid grid-cols-2 gap-6 sm:gap-10">
                   {stats.map((s, i) => (
                     <div key={i} className="flex flex-col gap-3">
                       <span className="text-4xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tight tabular-nums">
